@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Project Timeline Dashboard</title>
+<style>
+body {
+  font-family: Arial, sans-serif;
+  background: #f8f9fa;
+  margin: 20px;
+  color: #333;
+}
+h2 { text-align:center; margin-bottom:15px; }
+
+.tab-button {
+  background:#007bff;
+  color:#fff;
+  border:none;
+  padding:8px 15px;
+  border-radius:4px;
+  cursor:pointer;
+  margin:5px;
+}
+.tab-button:hover { background:#0056b3; }
+
+#milestoneFormContainer {
+  max-width: 600px;
+  margin: 0 auto 20px;
+  background: #fff;
+  padding: 15px;
+  border-radius: 8px;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.15);
+  display: none;
+}
+form label { display:block; margin-top:10px; font-weight:bold; }
+form input[type="date"], form input[type="text"] {
+  padding:5px; width:100%; margin-top:5px;
+}
+form button {
+  margin-top:15px; padding:8px 15px;
+  background:#007bff; color:#fff;
+  border:none; border-radius:4px; cursor:pointer;
+}
+form button:hover { background:#0056b3; }
+
+.timeline-container {
+  overflow-x:auto;
+  margin-top:20px;
+  padding:5px;
+}
+table {
+  border-collapse: collapse;
+  width: max-content;
+  margin: 30px auto;
+  font-size: 14px;
+  border-radius: 6px;
+  overflow: hidden;
+  box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+  table-layout: fixed;
+}
+#mainTable th:not(.sticky-col),
+#mainTable td:not(.sticky-col) {
+  width: 90px;          /* initial width */
+  max-width: none !important; /* ✅ Prevent min width restrictions */
+  min-width: 0 !important;    /* ✅ Allow shrinking fully */
+}
+
+th, td {
+  border: 1px solid #ddd;
+  text-align: center;
+  vertical-align: middle;
+  white-space: nowrap;
+  padding: 6px 10px;
+}
+th.year {
+  background: #004085;
+  color: #fff;
+  font-weight: bold;
+  font-size: 15px;
+}
+th.month {
+  background: #cce5ff;
+  font-weight: 600;
+  color: #004085;
+}
+th.sticky-col {
+  position: sticky;
+  left: 0;
+  background: #004085;
+  color: #fff;
+  font-weight: bold;
+  z-index: 30;
+  border-right: 1px solid #666;
+}
+td.sticky-col {
+  position: sticky;
+  left: 0;
+  background: #f8f9fa;
+  font-weight: 600;
+  color: #333;
+  z-index: 20;
+  border-right: 1px solid #666;
+}
+.project-cell {
+  width: 90px;
+  height: 85px;
+  transition: background 0.3s;
+}
+.project-cell:hover { background: #f1f9ff; }
+.highlight-project-month {
+  background-color: #ffecb3 !important;
+  font-weight: bold;
+  box-shadow: inset 0 0 6px rgba(0,0,0,0.2);
+}
+
+.milestone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+
+.milestone img {
+  max-width: 100%;     /* ✅ Scale with cell width */
+  height: auto;        /* ✅ Maintain aspect ratio */
+  border-radius: 6px;
+  border: 2px solid transparent;
+  transition: transform 0.3s, border-color 0.3s, box-shadow 0.3s;
+}
+
+.milestone img:hover {
+  transform: scale(1.2);
+  border-color: #007bff;
+  box-shadow: 0 4px 15px rgba(0,123,255,0.4);
+}
+.milestone span.phase {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  color: #333;
+  margin-top: 2px;
+}
+.tooltip {
+  visibility: hidden;
+  background: #007bff;
+  color: #fff;
+  padding: 6px 10px;
+  border-radius: 6px;
+  position: absolute;
+  top: -45px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 13px;
+  font-weight: 500;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+  white-space: nowrap;
+  box-shadow: 0 3px 6px rgba(0,0,0,0.2);
+}
+.milestone:hover .tooltip {
+  visibility: visible;
+  opacity: 1;
+}
+
+#sliderContainer {
+  text-align: center;
+  margin-top: 10px;
+}
+
+
+/* Print */
+@media print {
+  .no-print { display: none !important; }
+  table, th, td {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+}
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+</head>
+<body>
+
+<h2>Project Timeline Dashboard</h2>
+<button class="tab-button no-print" id="toggleFormBtn">Show / Hide Form</button>
+<button class="tab-button no-print" id="printBtn">Print / PDF</button>
+<button class="tab-button no-print" id="exportExcelBtn">Export Excel</button>
+
+<div id="sliderContainer" class="no-print">
+  <label for="widthSlider"><b>Adjust Table Width:</b></label><br>
+  <input type="range" id="widthSlider" min="10" max="150" value="50" step="5">
+  <span id="widthValue">90px</span>
+</div>
+
+
+<div id="milestoneFormContainer">
+  <form id="milestoneForm">
+    <label>Project Name:</label>
+    <input type="text" name="ProjectName" placeholder="Enter project name" required>
+    <label>SOP Date:</label>
+    <input type="date" id="lastMilestone" name="SOP" required>
+    <button type="submit">Add to Table</button>
+  </form>
+</div>
+
+<div class="timeline-container">
+  <table id="mainTable">
+    <thead>
+      <tr id="yearRow"><th class="sticky-col">Year</th></tr>
+      <tr id="monthRow"><th class="sticky-col">Month</th></tr>
+    </thead>
+    <tbody id="projectRows"></tbody>
+  </table>
+</div>
+
+<script>
+document.addEventListener("DOMContentLoaded", () => {
+const milestoneData = [
+  { name: "MR", offset: -56, img: "Concept.png" },
+  { name: "Concept", offset: -55, img: "Concept.png" },
+  { name: "Sketch", offset: -52, img: "sketch.png" },
+  { name: "Model", offset: -40, img: "Model.png" },
+  { name: "CAD", offset: -32.5, img: "CAD.png" },
+  { name: "Drawing", offset: -26, img: "Drg.png" },
+  { name: "DP", offset: -20, img: "DP.png" },
+  { name: "PP", offset: -10, img: "PP.png" },
+  { name: "MPP", offset: -5, img: "MPP.png" },
+  { name: "Pilot", offset: -1, img: "Pilot.png" },
+  { name: "SOP", offset: 0, img: "SOP.png" },
+];
+
+let allMonths = []; // global for all rows
+
+document.getElementById('toggleFormBtn').addEventListener('click', () => {
+  const form = document.getElementById('milestoneFormContainer');
+  form.style.display = (form.style.display === 'none' || form.style.display === '') ? 'block' : 'none';
+});
+
+document.getElementById('widthSlider').addEventListener('input', (e) => {
+  const newWidth = e.target.value;
+  document.getElementById('widthValue').textContent = newWidth + 'px';
+  document.querySelectorAll('#mainTable th:not(.sticky-col), #mainTable td:not(.sticky-col)')
+    .forEach(cell => {
+      cell.style.width = newWidth + 'px';
+    });
+});
+
+// ✅ Save full table (headers + body)
+function saveTableData() {
+  const tableHTML = document.getElementById('mainTable').innerHTML;
+  localStorage.setItem('mainTableHTML', tableHTML);
+}
+
+// ✅ Load full table (headers + body)
+function loadTableData() {
+  const savedTable = localStorage.getItem('mainTableHTML');
+  if (savedTable) {
+    document.getElementById('mainTable').innerHTML = savedTable;
+  }
+}
+
+
+document.getElementById('milestoneForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const projectName = e.target.ProjectName.value.trim();
+  const sopDate = new Date(e.target.SOP.value);
+
+  // Generate milestones
+  const milestones = milestoneData.map(ms => {
+    const d = new Date(sopDate);
+    d.setMonth(d.getMonth() + ms.offset);
+    return { name: ms.name, img: ms.img, date: d };
+  });
+
+// ✅ Update headers dynamically for new range
+const minDate = new Date(Math.min(...milestones.map(m => m.date)));
+const maxDate = new Date(Math.max(...milestones.map(m => m.date)));
+
+if (allMonths.length === 0) {
+  const start = new Date(minDate.getFullYear(), minDate.getMonth(), 1);
+  while (start <= maxDate) {
+    allMonths.push({ year: start.getFullYear(), month: start.getMonth() + 1 });
+    start.setMonth(start.getMonth() + 1);
+  }
+} else {
+  const existingMin = allMonths[0];
+  const existingMax = allMonths[allMonths.length - 1];
+  const currentMinDate = new Date(existingMin.year, existingMin.month - 1, 1);
+  const currentMaxDate = new Date(existingMax.year, existingMax.month - 1, 1);
+
+  // 🔹 Add earlier months if needed
+  while (minDate < currentMinDate) {
+    currentMinDate.setMonth(currentMinDate.getMonth() - 1);
+    allMonths.unshift({ year: currentMinDate.getFullYear(), month: currentMinDate.getMonth() + 1 });
+  }
+
+  // 🔹 Add later months if needed
+  while (maxDate > currentMaxDate) {
+    currentMaxDate.setMonth(currentMaxDate.getMonth() + 1);
+    allMonths.push({ year: currentMaxDate.getFullYear(), month: currentMaxDate.getMonth() + 1 });
+  }
+}
+
+// ✅ Rebuild headers (always)
+const yearRow = document.getElementById('yearRow');
+const monthRow = document.getElementById('monthRow');
+yearRow.innerHTML = '<th class="sticky-col">Year</th>';
+monthRow.innerHTML = '<th class="sticky-col">Month</th>';
+
+const years = [...new Set(allMonths.map(m => m.year))];
+years.forEach(y => {
+  const monthsForYear = allMonths.filter(m => m.year === y).length;
+  const thYear = document.createElement('th');
+  thYear.textContent = y;
+  thYear.colSpan = monthsForYear;
+  thYear.className = "year";
+  yearRow.appendChild(thYear);
+});
+
+allMonths.forEach(m => {
+  const thMonth = document.createElement('th');
+  thMonth.textContent = m.month;
+  thMonth.className = "month";
+  monthRow.appendChild(thMonth);
+});
+
+// ✅ Add empty cells to existing rows for new months
+document.querySelectorAll('#projectRows tr').forEach(row => {
+  const currentCells = row.querySelectorAll('td').length - 1; // minus sticky col
+  const needed = allMonths.length - currentCells;
+  for (let i = 0; i < needed; i++) {
+    const td = document.createElement('td');
+    td.className = 'project-cell';
+    row.appendChild(td);
+  }
+});
+
+
+  // Create project row
+  const row = document.createElement('tr');
+  const sticky = document.createElement('td');
+  sticky.textContent = projectName;
+  sticky.className = "sticky-col";
+  row.appendChild(sticky);
+
+  allMonths.forEach(m => {
+    const td = document.createElement('td');
+    td.className = "project-cell";
+    const milestone = milestones.find(ms => 
+      ms.date.getFullYear() === m.year && ms.date.getMonth() + 1 === m.month
+    );
+    if (milestone) {
+      const div = document.createElement('div');
+      div.className = "milestone";
+      const img = document.createElement('img');
+      img.src = milestone.img;
+      img.alt = milestone.name;
+
+      // 🔹 Determine phase: Beginning / Middle / End
+      const day = milestone.date.getDate();
+      let phase = "";
+      if (day <= 10) phase = "B";
+      else if (day <= 20) phase = "M";
+      else phase = "E";
+
+      const span = document.createElement('span');
+      span.className = "phase";
+      span.textContent = phase;
+
+      div.appendChild(span); // B/M/E above image
+      div.appendChild(img);  // image in middle
+      const name = document.createElement('div');
+      name.textContent = milestone.name;
+      name.style.fontSize = "12px";
+      name.style.fontWeight = "600";
+      name.style.color = "#333";
+      div.appendChild(name);
+
+
+      const tip = document.createElement('div');
+      tip.className = "tooltip";
+      tip.textContent = milestone.name + " (" + milestone.date.toISOString().split('T')[0] + ")";
+      div.appendChild(tip);
+
+      td.appendChild(div);
+    }
+    row.appendChild(td);
+  });
+
+  document.getElementById('projectRows').appendChild(row);
+  saveTableData();
+  e.target.reset();
+});
+
+document.getElementById('printBtn').addEventListener('click', () => window.print());
+document.getElementById('exportExcelBtn').addEventListener('click', () => {
+  const wb = XLSX.utils.book_new();
+  const ws = XLSX.utils.table_to_sheet(document.getElementById('mainTable'));
+  XLSX.utils.book_append_sheet(wb, ws, 'Project_Timeline');
+  XLSX.writeFile(wb, 'Project_Timeline.xlsx');
+});
+loadTableData();
+
+});
+
+</script>
+
+</body>
+</html>
