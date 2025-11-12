@@ -388,9 +388,51 @@ document.querySelectorAll('#projectRows tr').forEach(row => {
   });
 
   document.getElementById('projectRows').appendChild(row);
+  addDeleteButtons();
   saveTableData();
   e.target.reset();
 });
+
+// ✅ Function to delete a project row
+function deleteProject(projectName) {
+  const rows = document.querySelectorAll("#projectRows tr");
+  rows.forEach(row => {
+    const nameCell = row.querySelector(".sticky-col");
+    if (nameCell && nameCell.textContent === projectName) {
+      row.remove();
+    }
+  });
+  saveTableData(); // persist change
+}
+
+// ✅ Add delete buttons next to project names
+function addDeleteButtons() {
+  document.querySelectorAll("#projectRows tr").forEach(row => {
+    const nameCell = row.querySelector(".sticky-col");
+    if (!nameCell.querySelector(".delete-btn")) {
+      const btn = document.createElement("button");
+      btn.textContent = "✖";
+      btn.className = "delete-btn";
+      btn.style.cssText = `
+        margin-left: 8px;
+        background: #dc3545;
+        color: #fff;
+        border: none;
+        border-radius: 4px;
+        padding: 2px 6px;
+        cursor: pointer;
+      `;
+      btn.addEventListener("click", e => {
+        e.stopPropagation();
+        if (confirm("Delete project '" + nameCell.textContent + "'?")) {
+          deleteProject(nameCell.textContent);
+        }
+      });
+      nameCell.appendChild(btn);
+    }
+  });
+}
+
 
 document.getElementById('printBtn').addEventListener('click', () => window.print());
 document.getElementById('exportExcelBtn').addEventListener('click', () => {
